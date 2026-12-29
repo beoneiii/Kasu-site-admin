@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Kasuu Network — Admin Control Centre</title>
+  <style>
+    /* =====================================================================
+       KASUU NETWORK ADMIN — DESIGN SYSTEM (Cyan & White, Flat 2D, Zero Emojis)
+       ===================================================================== */
+    :root {
+      --cyan: #00a8c6;
+      --cyan-dark: #007f99;
+      --cyan-light: #e6f7fa;
+      --cyan-border: #b3e6f0;
+      --white: #ffffff;
+      --bg: #f3f7f8;
+      --surface: #ffffff;
+      --text: #182226;
+      --muted: #52666d;
+      --light: #7c9096;
+      --border: #d8e3e6;
+
+      --st-pending: #c97700;
+      --st-pending-bg: #fff5e5;
+      --st-progress: #1565c0;
+      --st-progress-bg: #e8f1fc;
+      --st-approved: #0d8a5f;
+      --st-approved-bg: #e7f6f0;
+      --st-rejected: #c62828;
+      --st-rejected-bg: #fdeaea;
+      --st-banned: #7f0000;
+      --st-banned-bg: #f9dcdc;
+      --st-deleted: #546e7a;
+      --st-deleted-bg: #eceff1;
+      --st-unread: #007f99;
+      --st-unread-bg: #e6f7fa;
+
+      --radius: 8px;
+      --radius-lg: 12px;
+      --sidebar-w: 255px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea { font-family: inherit; font-size: 0.92rem; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .hidden { display: none !important; }
+
+    /* Connection Bar */
+    .conn-bar {
+      display: flex; align-items: center; justify-content: center; gap: 0.45rem;
+      padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 700;
+      background: var(--st-approved-bg); color: var(--st-approved);
+      border-bottom: 1px solid #cce9dc;
+    }
+    .conn-bar.reconnecting { background: var(--st-pending-bg); color: var(--st-pending); border-color: #f3dfb3; }
+    .conn-bar.offline { background: var(--st-rejected-bg); color: var(--st-rejected); border-color: #f5c6c6; }
+    .conn-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    /* Login Gate */
+    .gate-shell { max-width: 440px; margin: 3rem auto; padding: 0 1rem; }
+    .gate-brand { text-align: center; margin-bottom: 1.25rem; }
+    .gate-brand svg { width: 44px; height: 44px; margin-bottom: 0.4rem; }
+
+    /* App Shell */
+    .admin-shell { display: flex; min-height: calc(100vh - 26px); position: relative; }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--white);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.2s, transform 0.2s;
+      z-index: 60;
+    }
+    .sidebar.collapsed { width: 72px; }
+    .sidebar.collapsed .nav-label,
+    .sidebar.collapsed .sidebar-brand-text,
+    .sidebar.collapsed .sidebar-section-title { display: none; }
+
+    .sidebar-head {
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      color: var(--cyan-dark);
+      font-weight: 700;
+    }
+    .sidebar-head svg { width: 28px; height: 28px; flex-shrink: 0; }
+
+    .sidebar-section-title {
+      padding: 0.85rem 1rem 0.3rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--light);
+      font-weight: 700;
+    }
+
+    .nav-list { list-style: none; padding: 0.35rem 0.5rem; flex: 1; overflow-y: auto; }
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.6rem 0.75rem;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: var(--radius);
+      cursor: pointer;
+      text-align: left;
+      font-weight: 600;
+      min-height: 42px;
+      margin-bottom: 0.15rem;
+    }
+    .nav-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .nav-btn:hover { background: var(--cyan-light); color: var(--cyan-dark); }
+    .nav-btn.active { background: var(--cyan); color: var(--white); }
+
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: var(--white); border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 0.6rem; }
+    .topbar-right { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+    .workspace { padding: 1.25rem; max-width: 1440px; width: 100%; margin: 0 auto; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.15rem;
+      margin-bottom: 1rem;
+    }
+    .card-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 0.75rem; flex-wrap: wrap;
+      padding-bottom: 0.7rem; margin-bottom: 0.95rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .stat-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--cyan);
+      border-radius: var(--radius);
+      padding: 0.85rem 0.95rem;
+    }
+    .stat-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .stat-val { font-size: 1.5rem; font-weight: 700; color: var(--text); margin-top: 0.15rem; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      min-height: 38px; padding: 0.48rem 0.9rem; border-radius: var(--radius);
+      border: 1px solid transparent; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .btn-sm { min-height: 32px; padding: 0.3rem 0.65rem; font-size: 0.82rem; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--cyan); color: var(--white); }
+    .btn-primary:hover:not(:disabled) { background: var(--cyan-dark); }
+    .btn-secondary { background: var(--white); color: var(--cyan-dark); border-color: var(--cyan); }
+    .btn-secondary:hover:not(:disabled) { background: var(--cyan-light); }
+    .btn-ghost { background: transparent; color: var(--muted); border-color: var(--border); }
+    .btn-ghost:hover:not(:disabled) { background: var(--bg); color: var(--text); }
+    .btn-success { background: var(--st-approved); color: var(--white); }
+    .btn-warning { background: var(--st-pending); color: var(--white); }
+    .btn-danger { background: var(--st-rejected); color: var(--white); }
+    .btn-dark-danger { background: var(--st-banned); color: var(--white); }
+    .btn-block { width: 100%; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+    /* Forms */
+    .field { margin-bottom: 0.85rem; }
+    .field label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 0.3rem; }
+    .input, .select, .textarea {
+      width: 100%; min-height: 40px; padding: 0.5rem 0.7rem;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--white); color: var(--text);
+    }
+    .textarea { min-height: 84px; resize: vertical; }
+    .form-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; }
+
+    .pw-wrap { position: relative; }
+    .pw-wrap .input { padding-right: 42px; }
+    .pw-toggle {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      background: transparent; border: none; color: var(--muted); cursor: pointer;
+      width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Filter Bar */
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-bottom: 0.9rem; }
+    .filter-bar .input, .filter-bar .select { width: auto; flex: 1 1 180px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; background: var(--white); }
+    th, td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--cyan-light); color: var(--cyan-dark); font-weight: 700; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; padding: 0.18rem 0.55rem;
+      border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    }
+    .b-pending { background: var(--st-pending-bg); color: var(--st-pending); }
+    .b-in_progress { background: var(--st-progress-bg); color: var(--st-progress); }
+    .b-approved, .b-active { background: var(--st-approved-bg); color: var(--st-approved); }
+    .b-rejected, .b-suspended { background: var(--st-rejected-bg); color: var(--st-rejected); }
+    .b-banned { background: var(--st-banned-bg); color: var(--st-banned); }
+    .b-deleted_spam, .b-deleted { background: var(--st-deleted-bg); color: var(--st-deleted); }
+    .b-unread, .b-open { background: var(--st-unread-bg); color: var(--st-unread); }
+
+    /* Alerts & Tabs */
+    .alert { padding: 0.7rem 0.9rem; border-radius: var(--radius); font-size: 0.86rem; margin-bottom: 0.85rem; }
+    .alert-info { background: var(--cyan-light); color: var(--cyan-dark); border: 1px solid var(--cyan-border); }
+    .alert-success { background: var(--st-approved-bg); color: var(--st-approved); }
+    .alert-danger { background: var(--st-rejected-bg); color: var(--st-rejected); }
+    .alert-warning { background: var(--st-pending-bg); color: var(--st-pending); }
+
+    .sub-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+    .sub-tab {
+      padding: 0.45rem 0.8rem; border-radius: var(--radius); border: 1px solid var(--border);
+      background: var(--white); color: var(--muted); font-weight: 600; cursor: pointer;
+    }
+    .sub-tab.active { background: var(--cyan); color: var(--white); border-color: var(--cyan); }
+
+    /* Image Thumbnails */
+    .thumb-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+    .thumb-box {
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 0.35rem;
+      background: var(--bg); width: 140px;
+    }
+    .thumb-box img { width: 100%; height: 82px; object-fit: cover; border-radius: 4px; display: block; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 32, 38, 0.55);
+      z-index: 120; display: flex; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .modal {
+      width: 100%; max-width: 720px; background: var(--white);
+      border-radius: var(--radius-lg); border: 1px solid var(--border);
+      max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head {
+      background: var(--cyan); color: var(--white); padding: 0.9rem 1.15rem;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-head h2 { font-size: 1.05rem; color: var(--white); }
+    .modal-body { padding: 1.15rem; overflow-y: auto; }
+    .modal-foot {
+      padding: 0.8rem 1.15rem; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap;
+    }
+
+    .detail-box {
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 0.7rem 0.85rem; margin-bottom: 0.65rem; background: var(--bg);
+    }
+    .detail-box strong { display: block; font-size: 0.76rem; color: var(--muted); text-transform: uppercase; }
+
+    .toast {
+      position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%);
+      background: var(--text); color: var(--white); padding: 0.6rem 1.1rem;
+      border-radius: var(--radius); font-size: 0.86rem; z-index: 200;
+    }
+
+    /* Mobile Drawer */
+    .drawer-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(15, 32, 38, 0.45); z-index: 55;
+    }
+    @media (max-width: 900px) {
+      .sidebar {
+        position: fixed; top: 26px; left: 0; bottom: 0;
+        transform: translateX(-100%);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .drawer-backdrop.open { display: block; }
+      .btn-collapse-desk { display: none; }
+    }
+    @media (min-width: 901px) {
+      .btn-menu-mob { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Realtime Connection Bar -->
+  <div id="connBar" class="conn-bar" role="status" aria-live="polite">
+    <span class="conn-dot"></span>
+    <span id="connText">Connecting...</span>
+  </div>
+
+  <!-- Admin Login / Access Denied Gate -->
+  <div id="authGate" class="gate-shell">
+    <div class="gate-brand">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#00a8c6"/>
+        <path d="M9 8h4v6.5L19.5 8H24l-7 7.2L24.5 24H20l-5.6-6.8L13 18.6V24H9V8z" fill="#fff"/>
+      </svg>
+      <h1>Kasuu Network</h1>
+      <p style="color:var(--muted);">Administrator Control Centre</p>
+    </div>
+    <div class="card" id="gateCard">
+      <h2 style="margin-bottom:0.3rem;">Administrator Sign In</h2>
+      <p style="color:var(--muted);font-size:0.88rem;margin-bottom:1rem;">Authorized Kasuu Network administrators only.</p>
+      <div id="gateAlert" class="alert alert-danger hidden"></div>
+      <form id="formAdminLogin">
+        <div class="field">
+          <label for="adminEmail">Administrator Email</label>
+          <input id="adminEmail" class="input" type="email" required autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="adminPw">Password</label>
+          <div class="pw-wrap">
+            <input id="adminPw" class="input" type="password" required autocomplete="current-password" />
+            <button type="button" class="pw-toggle" id="toggleAdminPw" aria-label="Show or hide password">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="btnAdminLogin">Sign In</button>
+      </form>
+      <div id="deniedActions" class="hidden" style="margin-top:0.85rem;">
+        <button type="button" class="btn btn-danger btn-block" id="btnDeniedSignOut">Sign Out of Unauthorized Account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Shell -->
+  <div id="adminShell" class="admin-shell hidden">
+    <div id="drawerBackdrop" class="drawer-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Admin Navigation">
+      <div class="sidebar-head">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#00a8c6"/>
+          <path d="M9 8h4v6.5L19.5 8H24l-7 7.2L24.5 24H20l-5.6-6.8L13 18.6V24H9V8z" fill="#fff"/>
+        </svg>
+        <span class="sidebar-brand-text">Kasuu Admin</span>
+      </div>
+      <div class="sidebar-section-title">Management</div>
+      <ul class="nav-list" id="navList"></ul>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn btn-ghost btn-sm btn-menu-mob" id="btnMenuMob" aria-label="Toggle Menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm btn-collapse-desk" id="btnCollapseDesk" aria-label="Collapse Sidebar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h16"/></svg>
+          </button>
+          <strong id="topSectionTitle" style="color:var(--cyan-dark);">Overview</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="adminBadgeEmail" style="font-size:0.82rem;color:var(--muted);"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnAdminSignOut">Sign Out</button>
+        </div>
+      </header>
+
+      <main class="workspace" id="workspace"></main>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modalTitle">Details</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseModal" style="color:#fff;border-color:rgba(255,255,255,0.5);">Close</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot" id="modalFoot"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Firebase SDK (Compat v10) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================================
+         1. ADMINISTRATOR IDENTITY & FIREBASE CONFIGURATION
+         ===================================================================== */
+      const ADMIN_CONFIG = {
+        authorizedUid: "nqSSFuZEU0RewBUgfSJ1cHsc4PL2",
+        authorizedEmail: "beoneiiigroup@gmail.com",
+        supportEmail: "beoneiiigroup@gmail.com",
+        defaultSpamDays: 7
+      };
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyCkAp4deE8mnnCygrLr95CI_jqxMImij4M",
+        authDomain: "site-7aeaf.firebaseapp.com",
+        projectId: "site-7aeaf",
+        storageBucket: "site-7aeaf.firebasestorage.app",
+        messagingSenderId: "920784246143",
+        appId: "1:920784246143:web:ffd51c231e91c09c48f64a",
+        databaseURL: "https://site-7aeaf-default-rtdb.firebaseio.com/"
+      };
+
+      firebase.initializeApp(firebaseConfig);
+      const auth = firebase.auth();
+      const db = firebase.database();
+
+      /* =====================================================================
+         2. NAVIGATION SECTIONS
+         ===================================================================== */
+      const SECTIONS = [
+        { id: "overview", label: "Overview" },
+        { id: "requests", label: "Requests Queue" },
+        { id: "users", label: "Users Manager" },
+        { id: "websites", label: "Website Management" },
+        { id: "messages", label: "Messages & Notifications" },
+        { id: "resets", label: "Password Reset Assistance" },
+        { id: "cms", label: "Interface & CMS Editor" },
+        { id: "showcase", label: "Published Sites Showcase" },
+        { id: "tiers", label: "Tier & Permissions Manager" },
+        { id: "audit", label: "Activity & Audit Log" },
+        { id: "settings", label: "General Settings" }
+      ];
+
+      const DEFAULT_TIERS = [
+        { id: 1, code: "TIER 1", title: "Free Business Website", subtitle: "Free Static Website + Basic Traffic Dashboard + Search Engine Indexing", description: "Establish your business online with a free static website.", hosting: "Free subdomain via supported platforms.", suitableFor: "New businesses & startups.", availability: "Available", price: "Free", buttonLabel: "Go with this plan", imageUrl: "", enabled: true, visible: true, defaultMultiplePages: false, defaultMultipleSites: false, defaultMaxPages: 1, defaultMaxSites: 1, features: ["Free static website", "Free subdomain", "Basic traffic dashboard", "SEO indexing"] },
+        { id: 2, code: "TIER 2", title: "Business Website with Ordering", subtitle: "Everything in Tier 1 + Product Management & Ordering", description: "Add product catalogs, ordering, and Google Business Profile.", hosting: "Free subdomain hosting.", suitableFor: "Shops & service businesses.", availability: "Available", price: "Contact for pricing", buttonLabel: "Go with this plan", imageUrl: "", enabled: true, visible: true, defaultMultiplePages: false, defaultMultipleSites: false, defaultMaxPages: 5, defaultMaxSites: 1, features: ["Product management", "Customer ordering", "Order alerts", "Google Business Profile"] },
+        { id: 3, code: "TIER 3", title: "Monetized Business Website", subtitle: "Everything in Tier 2 + Advertising Monetization", description: "Monetization & multi-page support for qualifying Tier 2 sites.", hosting: "Free subdomain with monetization.", suitableFor: "High-traffic Tier 2 sites.", availability: "Available", price: "Contact for pricing", buttonLabel: "Go with this plan", imageUrl: "", enabled: true, visible: true, defaultMultiplePages: true, defaultMultipleSites: false, defaultMaxPages: 15, defaultMaxSites: 1, features: ["AdSense assistance", "Ad placements", "Legal pages", "Multiple pages"] },
+        { id: 4, code: "TIER 4", title: "Professional Custom-Domain Website", subtitle: "Custom Domain + Payments + Separate Business Dashboard", description: "Custom domain, Google Pay checkout, accounts, and visual editor.", hosting: "Custom domain + admin app.", suitableFor: "Growing businesses.", availability: "Available", price: "Contact for pricing", buttonLabel: "Go with this plan", imageUrl: "", enabled: true, visible: true, defaultMultiplePages: true, defaultMultipleSites: true, defaultMaxPages: 50, defaultMaxSites: 3, features: ["Custom domain", "Payment integration", "Customer accounts", "Drag-and-drop editor"] },
+        { id: 5, code: "TIER 5", title: "Complete Digital Business Ecosystem", subtitle: "Everything in Tier 4 + Apps, Branding & Multi-Channel Ads", description: "Full ecosystem with Android APK, Windows EXE, channels & ads.", hosting: "Custom domain + apps.", suitableFor: "Multi-channel brands.", availability: "Available", price: "Contact for pricing", buttonLabel: "Go with this plan", imageUrl: "", enabled: true, visible: true, defaultMultiplePages: true, defaultMultipleSites: true, defaultMaxPages: 100, defaultMaxSites: 10, features: ["Android APK", "Windows EXE", "YouTube & TikTok", "Multi-channel ads"] }
+      ];
+
+      /* =====================================================================
+         3. STATE & LISTENERS
+         ===================================================================== */
+      const state = {
+        adminUser: null,
+        authorized: false,
+        section: "overview",
+        listeners: [],
+        users: {},
+        requests: {},
+        passwordResets: {},
+        publishedSites: {},
+        announcements: {},
+        messages: {},
+        upgradeRequests: {},
+        auditLogs: {},
+        uiConfig: {
+          welcome: {
+            visible: true,
+            title: "Welcome to Kasuu Network Website Services",
+            body: "Kasuu Network helps businesses establish and grow their digital presence."
+          },
+          statusMessages: {
+            pending: "Your website request has been received successfully.",
+            in_progress: "Our development team is actively building your website.",
+            approved: "Your website has been completed and published.",
+            congrats: "Congratulations! Your Website Is Ready",
+            rejected: "Unfortunately, we are unable to proceed with this website request at the moment.",
+            deleted_spam: "Your website request has been removed following a spam-related review.",
+            banned: "Your Kasuu Network account has been restricted following an account review.",
+            restored: "Your account access has been restored."
+          },
+          support: {
+            email: ADMIN_CONFIG.supportEmail,
+            appealEmail: ADMIN_CONFIG.supportEmail,
+            phone: "",
+            whatsapp: ""
+          },
+          settings: {
+            maintenanceMode: false,
+            spamDays: ADMIN_CONFIG.defaultSpamDays,
+            showcaseVisible: true
+          },
+          tiers: DEFAULT_TIERS
+        },
+        // Filters
+        reqFilterStatus: "all",
+        reqFilterTier: "all",
+        reqSearch: "",
+        userSearch: "",
+        userFilterStatus: "all",
+        msgTab: "individual",
+        cmsTab: "welcome",
+        cmsTierIdx: 0,
+        showcaseSearch: "",
+        editingShowcaseId: null,
+        showcaseDraftShots: []
+      };
+
+      /* =====================================================================
+         4. UTILITIES & VALIDATION
+         ===================================================================== */
+      function esc(v) {
+        return String(v ?? "")
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+
+      function fmtDate(ts) {
+        if (!ts) return "—";
+        try { return new Date(ts).toLocaleString(); } catch { return "—"; }
+      }
+
+      function isSafeHttpUrl(url) {
+        if (!url) return false;
+        try {
+          const u = new URL(url.trim());
+          return u.protocol === "http:" || u.protocol === "https:";
+        } catch { return false; }
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add("hidden"), 3000);
+      }
+
+      function copyText(text, label = "Copied") {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); showToast(label); } catch { showToast("Copy failed"); }
+        document.body.removeChild(ta);
+      }
+
+      function openModal(title, bodyHtml, footButtons = []) {
+        document.getElementById("modalTitle").textContent = title;
+        document.getElementById("modalBody").innerHTML = bodyHtml;
+        const foot = document.getElementById("modalFoot");
+        foot.innerHTML = "";
+        footButtons.forEach(b => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn " + (b.className || "btn-primary");
+          btn.textContent = b.label;
+          btn.onclick = () => {
+            if (b.close !== false) closeModal();
+            if (b.onClick) b.onClick();
+          };
+          foot.appendChild(btn);
+        });
+        document.getElementById("modalBackdrop").classList.remove("hidden");
+      }
+
+      function closeModal() {
+        document.getElementById("modalBackdrop").classList.add("hidden");
+      }
+
+      document.getElementById("btnCloseModal").onclick = closeModal;
+
+      function badge(status) {
+        const s = String(status || "pending").toLowerCase();
+        const cls = ["pending","in_progress","approved","active","rejected","suspended","banned","deleted_spam","deleted","unread","open"].includes(s) ? "b-" + s : "b-open";
+        return `<span class="badge ${cls}">${esc(s.replace("_", " "))}</span>`;
+      }
+
+      async function writeAudit(action, targetUserId, targetRequestId, details) {
+        if (!state.adminUser) return;
+        try {
+          await db.ref("audit_logs").push({
+            administratorUid: state.adminUser.uid,
+            administratorEmail: state.adminUser.email,
+            action,
+            targetUserId: targetUserId || null,
+            targetRequestId: targetRequestId || null,
+            details: details || "",
+            createdAt: firebase.database.ServerValue.TIMESTAMP
+          });
+        } catch {}
+      }
+
+      async function pushUserNotification(uid, title, message, type = "info", imageUrl = "") {
+        if (!uid) return;
+        await db.ref("account_notifications/" + uid).push({
+          title,
+          message,
+          type,
+          imageUrl: imageUrl || "",
+          sender: "Kasuu Network Admin",
+          read: false,
+          createdAt: firebase.database.ServerValue.TIMESTAMP
+        });
+      }
+
+      /* =====================================================================
+         5. CONNECTION MONITOR & AUTH GATE
+         ===================================================================== */
+      function initConnection() {
+        const bar = document.getElementById("connBar");
+        const txt = document.getElementById("connText");
+        const set = (cls, label) => { bar.className = "conn-bar " + cls; txt.textContent = label; };
+        db.ref(".info/connected").on("value", s => {
+          if (s.val() === true) set("", "Connected");
+          else set(navigator.onLine ? "reconnecting" : "offline", navigator.onLine ? "Reconnecting..." : "Offline");
+        });
+        window.addEventListener("online", () => set("reconnecting", "Reconnecting..."));
+        window.addEventListener("offline", () => set("offline", "Offline"));
+      }
+
+      function isAuthorizedAdmin(user) {
+        if (!user) return false;
+        const uidMatch = user.uid === ADMIN_CONFIG.authorizedUid;
+        const emailMatch = (user.email || "").toLowerCase() === ADMIN_CONFIG.authorizedEmail.toLowerCase();
+        return uidMatch && emailMatch;
+      }
+
+      function detachAllListeners() {
+        state.listeners.forEach(({ ref, event, cb }) => ref.off(event, cb));
+        state.listeners = [];
+      }
+
+      function listen(ref, event, cb) {
+        ref.on(event, cb);
+        state.listeners.push({ ref, event, cb });
+      }
+
+      function attachAdminListeners() {
+        detachAllListeners();
+
+        const bindMap = (path, key, extraRender) => {
+          listen(db.ref(path), "value", snap => {
+            state[key] = snap.val() || {};
+            if (extraRender) extraRender();
+            renderWorkspace();
+          });
+        };
+
+        bindMap("users", "users");
+        bindMap("requests", "requests");
+        bindMap("password_resets", "passwordResets");
+        bindMap("published_sites", "publishedSites");
+        bindMap("announcements", "announcements");
+        bindMap("messages", "messages");
+        bindMap("upgrade_requests", "upgradeRequests");
+        bindMap("audit_logs", "auditLogs");
+
+        listen(db.ref("ui_config"), "value", snap => {
+          const val = snap.val() || {};
+          if (val.welcome) state.uiConfig.welcome = { ...state.uiConfig.welcome, ...val.welcome };
+          if (val.statusMessages) state.uiConfig.statusMessages = { ...state.uiConfig.statusMessages, ...val.statusMessages };
+          if (val.support) state.uiConfig.support = { ...state.uiConfig.support, ...val.support };
+          if (val.settings) state.uiConfig.settings = { ...state.uiConfig.settings, ...val.settings };
+          if (Array.isArray(val.tiers) && val.tiers.length === 5) {
+            state.uiConfig.tiers = val.tiers.map((t, i) => ({ ...DEFAULT_TIERS[i], ...t }));
+          }
+          renderWorkspace();
+        });
+      }
+
+      document.getElementById("toggleAdminPw").onclick = () => {
+        const inp = document.getElementById("adminPw");
+        inp.type = inp.type === "password" ? "text" : "password";
+      };
+
+      document.getElementById("formAdminLogin").onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("btnAdminLogin");
+        const alertEl = document.getElementById("gateAlert");
+        alertEl.classList.add("hidden");
+        btn.disabled = true;
+        btn.textContent = "Signing in...";
+        try {
+          await auth.signInWithEmailAndPassword(
+            document.getElementById("adminEmail").value.trim(),
+            document.getElementById("adminPw").value
+          );
+        } catch (err) {
+          alertEl.textContent = err.message || "Authentication failed.";
+          alertEl.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Sign In";
+        }
+      };
+
+      document.getElementById("btnDeniedSignOut").onclick = () => auth.signOut();
+      document.getElementById("btnAdminSignOut").onclick = () => {
+        openModal("Sign Out", "<p>Sign out of the Kasuu Network Admin Control Centre?</p>", [
+          { label: "Cancel", className: "btn-ghost" },
+          { label: "Sign Out", className: "btn-danger", onClick: () => auth.signOut() }
+        ]);
+      };
+
+      /* =====================================================================
+         6. SIDEBAR & NAVIGATION
+         ===================================================================== */
+      function renderNav() {
+        const ul = document.getElementById("navList");
+        ul.innerHTML = SECTIONS.map(s => `
+          <li>
+            <button type="button" class="nav-btn ${state.section === s.id ? "active" : ""}" data-sec="${s.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              <span class="nav-label">${esc(s.label)}</span>
+            </button>
+          </li>
+        `).join("");
+
+        ul.querySelectorAll(".nav-btn").forEach(btn => {
+          btn.onclick = () => {
+            state.section = btn.dataset.sec;
+            document.getElementById("topSectionTitle").textContent = SECTIONS.find(x => x.id === state.section).label;
+            document.getElementById("sidebar").classList.remove("open");
+            document.getElementById("drawerBackdrop").classList.remove("open");
+            renderNav();
+            renderWorkspace();
+          };
+        });
+      }
+
+      document.getElementById("btnCollapseDesk").onclick = () => {
+        document.getElementById("sidebar").classList.toggle("collapsed");
+      };
+      document.getElementById("btnMenuMob").onclick = () => {
+        document.getElementById("sidebar").classList.toggle("open");
+        document.getElementById("drawerBackdrop").classList.toggle("open");
+      };
+      document.getElementById("drawerBackdrop").onclick = () => {
+        document.getElementById("sidebar").classList.remove("open");
+        document.getElementById("drawerBackdrop").classList.remove("open");
+      };
+
+      /* =====================================================================
+         7. WORKSPACE RENDERER
+         ===================================================================== */
+      function renderWorkspace() {
+        if (!state.authorized) return;
+        const ws = document.getElementById("workspace");
+        switch (state.section) {
+          case "overview": renderOverview(ws); break;
+          case "requests": renderRequests(ws); break;
+          case "users": renderUsers(ws); break;
+          case "websites": renderWebsites(ws); break;
+          case "messages": renderMessages(ws); break;
+          case "resets": renderResets(ws); break;
+          case "cms": renderCMS(ws); break;
+          case "showcase": renderShowcase(ws); break;
+          case "tiers": renderTiersManager(ws); break;
+          case "audit": renderAudit(ws); break;
+          case "settings": renderSettings(ws); break;
+          default: renderOverview(ws);
+        }
+      }
+
+      /* --- 7.1 OVERVIEW --- */
+      function renderOverview(ws) {
+        const users = Object.values(state.users);
+        const reqs = Object.values(state.requests);
+        const resets = Object.values(state.passwordResets);
+        const shows = Object.values(state.publishedSites);
+        const logs = Object.entries(state.auditLogs).map(([id, v]) => ({ id, ...v })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        let unreadMsgs = 0;
+        Object.values(state.messages).forEach(thread => {
+          if (thread && typeof thread === "object") {
+            Object.values(thread).forEach(m => { if (m && m.senderType === "user" && !m.read) unreadMsgs++; });
+          }
+        });
+
+        const stats = [
+          ["Total Users", users.length],
+          ["Active Users", users.filter(u => (u.accountStatus || "active") === "active").length],
+          ["Banned Users", users.filter(u => u.accountStatus === "banned").length],
+          ["Total Requests", reqs.length],
+          ["Pending Requests", reqs.filter(r => r.status === "pending").length],
+          ["In Progress", reqs.filter(r => r.status === "in_progress").length],
+          ["Approved Sites", reqs.filter(r => r.status === "approved").length],
+          ["Rejected", reqs.filter(r => r.status === "rejected").length],
+          ["Spam Deleted", reqs.filter(r => r.status === "deleted_spam").length],
+          ["Password Resets", resets.length],
+          ["Unread Messages", unreadMsgs],
+          ["Active Showcases", shows.filter(s => s.published !== false).length]
+        ];
+
+        ws.innerHTML = `
+          <div class="stats-grid">
+            ${stats.map(([l, v]) => `<div class="stat-card"><div class="stat-label">${esc(l)}</div><div class="stat-val">${v}</div></div>`).join("")}
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Recent Administrative Activity</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Action</th><th>Target User</th><th>Details</th><th>Timestamp</th></tr></thead>
+                <tbody>
+                  ${logs.slice(0, 20).map(l => `
+                    <tr>
+                      <td><strong>${esc(l.action)}</strong></td>
+                      <td>${esc(l.targetUserId || "—")}</td>
+                      <td>${esc(l.details || "—")}</td>
+                      <td>${fmtDate(l.createdAt)}</td>
+                    </tr>
+                  `).join("") || `<tr><td colspan="4">No audit activity recorded yet.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      /* --- 7.2 REQUESTS QUEUE --- */
+      function formatRequestSummary(id, r) {
+        const a = r.answers || {};
+        return [
+          `Request ID: ${id}`,
+          `Business Name: ${r.businessName || a.businessName || ""}`,
+          `Email: ${r.email || ""}`,
+          `Tier: Tier ${r.tier || ""}`,
+          `Status: ${r.status || ""}`,
+          `Website URL: ${r.siteUrl || ""}`,
+          `Admin URL: ${r.adminUrl || ""}`,
+          `Summary: ${a.businessSummary || ""}`,
+          `Contact: ${a.contactLinks || ""}`,
+          `Subdomain/Domain: ${a.preferredSubdomain || ""} | ${a.customDomain || ""}`
+        ].join("\n");
+      }
+
+      function renderRequests(ws) {
+        const list = Object.entries(state.requests)
+          .map(([id, r]) => ({ id, ...r }))
+          .filter(r => {
+            if (state.reqFilterStatus !== "all" && r.status !== state.reqFilterStatus) return false;
+            if (state.reqFilterTier !== "all" && String(r.tier) !== state.reqFilterTier) return false;
+            const q = state.reqSearch.toLowerCase();
+            if (q) {
+              const hay = `${r.id} ${r.businessName || ""} ${r.email || ""} ${r.siteUrl || ""} ${(r.answers && r.answers.customDomain) || ""}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        ws.innerHTML = `
+          <div class="card">
+            <div class="card-head"><h3>Website Requests Queue (${list.length})</h3></div>
+            <div class="filter-bar">
+              <input id="reqSearch" class="input" placeholder="Search business, email, ID, domain..." value="${esc(state.reqSearch)}" />
+              <select id="reqStatusSel" class="select">
+                ${["all","pending","in_progress","approved","rejected","deleted_spam"].map(s => `<option value="${s}" ${state.reqFilterStatus === s ? "selected" : ""}>Status: ${s}</option>`).join("")}
+              </select>
+              <select id="reqTierSel" class="select">
+                <option value="all">All Tiers</option>
+                ${[1,2,3,4,5].map(t => `<option value="${t}" ${state.reqFilterTier === String(t) ? "selected" : ""}>Tier ${t}</option>`).join("")}
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Request ID</th><th>Business</th><th>Email</th><th>Tier</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead>
+                <tbody>
+                  ${list.map(r => `
+                    <tr>
+                      <td><code>${esc(r.id)}</code></td>
+                      <td><strong>${esc(r.businessName || "—")}</strong></td>
+                      <td>${esc(r.email || "—")}</td>
+                      <td>Tier ${esc(r.tier)}</td>
+                      <td>${badge(r.status)}</td>
+                      <td>${fmtDate(r.createdAt)}</td>
+                      <td>
+                        <div class="btn-row">
+                          <button type="button" class="btn btn-secondary btn-sm" data-open-req="${esc(r.id)}">Manage</button>
+                          <button type="button" class="btn btn-ghost btn-sm" data-copy-req="${esc(r.id)}">Copy All</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join("") || `<tr><td colspan="7">No matching requests.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("reqSearch").oninput = e => { state.reqSearch = e.target.value; renderRequests(ws); };
+        document.getElementById("reqStatusSel").onchange = e => { state.reqFilterStatus = e.target.value; renderRequests(ws); };
+        document.getElementById("reqTierSel").onchange = e => { state.reqFilterTier = e.target.value; renderRequests(ws); };
+
+        ws.querySelectorAll("[data-copy-req]").forEach(btn => {
+          btn.onclick = () => {
+            const id = btn.dataset.copyReq;
+            copyText(formatRequestSummary(id, state.requests[id]), "Request details copied");
+          };
+        });
+
+        ws.querySelectorAll("[data-open-req]").forEach(btn => {
+          btn.onclick = () => openRequestModal(btn.dataset.openReq);
+        });
+      }
+
+      function openRequestModal(reqId) {
+        const r = state.requests[reqId];
+        if (!r) return;
+        const a = r.answers || {};
+
+        const answersHtml = Object.keys(a).length
+          ? Object.entries(a).map(([k, v]) => `<div class="detail-box"><strong>${esc(k)}</strong>${esc(Array.isArray(v) ? v.join(", ") : v)}</div>`).join("")
+          : `<p style="color:var(--muted);">No stepper answers recorded.</p>`;
+
+        openModal(
+          `Request ${reqId} — ${r.businessName || ""}`,
+          `
+            <div class="btn-row" style="margin-bottom:0.85rem;">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="window.__copyRaw('${esc(r.businessName || "")}')">Copy Business</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="window.__copyRaw('${esc(r.email || "")}')">Copy Email</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="window.__copyRaw('${esc(a.contactLinks || "")}')">Copy Contact</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="window.__copyRaw('${esc(reqId)}')">Copy ID</button>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label>Public Website URL (HTTP/HTTPS)</label>
+                <input id="mSiteUrl" class="input" type="url" value="${esc(r.siteUrl || "")}" placeholder="https://example.com" />
+              </div>
+              <div class="field">
+                <label>Customer Admin Dashboard URL (HTTP/HTTPS)</label>
+                <input id="mAdminUrl" class="input" type="url" value="${esc(r.adminUrl || "")}" placeholder="https://admin.example.com" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Internal Development Notes (Admin only)</label>
+              <textarea id="mInternalNotes" class="textarea">${esc(r.internalNotes || "")}</textarea>
+            </div>
+            <div class="field">
+              <label>Rejection / Public Status Note</label>
+              <input id="mRejectReason" class="input" type="text" value="${esc(r.rejectionReason || "")}" />
+            </div>
+            <h3 style="margin:0.75rem 0 0.4rem;">Submitted Stepper Answers</h3>
+            ${answersHtml}
+          `,
+          [
+            {
+              label: "Save Links & Notes",
+              className: "btn-secondary",
+              close: false,
+              onClick: async () => {
+                const siteUrl = document.getElementById("mSiteUrl").value.trim();
+                const adminUrl = document.getElementById("mAdminUrl").value.trim();
+                if (siteUrl && !isSafeHttpUrl(siteUrl)) { showToast("Invalid Public Website URL."); return; }
+                if (adminUrl && !isSafeHttpUrl(adminUrl)) { showToast("Invalid Admin Dashboard URL."); return; }
+                await db.ref("requests/" + reqId).update({
+                  siteUrl,
+                  adminUrl,
+                  internalNotes: document.getElementById("mInternalNotes").value,
+                  updatedAt: firebase.database.ServerValue.TIMESTAMP
+                });
+                await writeAudit("request_links_updated", r.userId, reqId, siteUrl);
+                showToast("Links and notes saved.");
+              }
+            },
+            {
+              label: "Mark In Progress",
+              className: "btn-primary",
+              onClick: async () => {
+                await db.ref("requests/" + reqId).update({ status: "in_progress", updatedAt: firebase.database.ServerValue.TIMESTAMP });
+                await pushUserNotification(r.userId, "Website In Progress", "Our team is actively building your website.");
+                await writeAudit("request_in_progress", r.userId, reqId, "");
+                showToast("Marked in progress.");
+              }
+            },
+            {
+              label: "Mark as Successful / Approve",
+              className: "btn-success",
+              close: false,
+              onClick: async () => {
+                const siteUrl = document.getElementById("mSiteUrl").value.trim();
+                const adminUrl = document.getElementById("mAdminUrl").value.trim();
+                if (!isSafeHttpUrl(siteUrl)) { showToast("Valid Public Website URL is required to approve."); return; }
+                if (Number(r.tier) >= 4 && !isSafeHttpUrl(adminUrl)) { showToast("Valid Admin Dashboard URL is required for Tier 4+."); return; }
+                if (adminUrl && !isSafeHttpUrl(adminUrl)) { showToast("Invalid Admin Dashboard URL."); return; }
+                const now = Date.now();
+                await db.ref("requests/" + reqId).update({
+                  status: "approved",
+                  siteUrl,
+                  adminUrl,
+                  hasSeenCongrats: false,
+                  approvedAt: now,
+                  updatedAt: now
+                });
+                if (r.userId) {
+                  await db.ref("users/" + r.userId).update({ tier: Number(r.tier || 1), updatedAt: now });
+                  await pushUserNotification(r.userId, "Website Approved", `Your website is live at ${siteUrl}`);
+                }
+                await writeAudit("request_approved", r.userId, reqId, siteUrl);
+                closeModal();
+                showToast("Request approved and published.");
+              }
+            },
+            {
+              label: "Reject",
+              className: "btn-warning",
+              onClick: async () => {
+                const reason = document.getElementById("mRejectReason").value.trim();
+                await db.ref("requests/" + reqId).update({
+                  status: "rejected",
+                  rejectionReason: reason,
+                  updatedAt: firebase.database.ServerValue.TIMESTAMP
+                });
+                await pushUserNotification(r.userId, "Website Request Update", reason || "Your request is currently unavailable.");
+                await writeAudit("request_rejected", r.userId, reqId, reason);
+                showToast("Request rejected.");
+              }
+            },
+            {
+              label: "Delete as Spam (7-Day Lock)",
+              className: "btn-danger",
+              onClick: async () => {
+                const now = Date.now();
+                const days = Number(state.uiConfig.settings.spamDays || ADMIN_CONFIG.defaultSpamDays);
+                const lockUntil = now + days * 86400000;
+                await db.ref("requests/" + reqId).update({
+                  status: "deleted_spam",
+                  spamLockUntil: lockUntil,
+                  updatedAt: now
+                });
+                if (r.userId) {
+                  await db.ref("users/" + r.userId).update({ spamLockUntil: lockUntil, updatedAt: now });
+                  await pushUserNotification(r.userId, "Request Removed", "Removed due to spam review. 7-day restriction applied.");
+                }
+                await writeAudit("request_deleted_spam", r.userId, reqId, `Lock until ${new Date(lockUntil).toISOString()}`);
+                showToast("Marked as deleted_spam with 7-day lock.");
+              }
+            },
+            {
+              label: "Restore Request",
+              className: "btn-ghost",
+              onClick: async () => {
+                const now = Date.now();
+                await db.ref("requests/" + reqId).update({
+                  status: "pending",
+                  spamLockUntil: null,
+                  updatedAt: now
+                });
+                if (r.userId) await db.ref("users/" + r.userId + "/spamLockUntil").remove();
+                await writeAudit("request_restored", r.userId, reqId, "");
+                showToast("Request restored to pending.");
+              }
+            }
+          ]
+        );
+      }
+
+      window.__copyRaw = (t) => copyText(t, "Copied");
+
+      /* --- 7.3 USERS MANAGER --- */
+      function renderUsers(ws) {
+        const reqs = Object.values(state.requests);
+        const list = Object.entries(state.users)
+          .map(([uid, u]) => ({ uid, ...u }))
+          .filter(u => {
+            if (state.userFilterStatus !== "all" && (u.accountStatus || "active") !== state.userFilterStatus) return false;
+            const q = state.userSearch.toLowerCase();
+            if (q && !`${u.businessName || ""} ${u.email || ""} ${u.uid}`.toLowerCase().includes(q)) return false;
+            return true;
+          });
+
+        ws.innerHTML = `
+          <div class="card">
+            <div class="card-head">
+              <h3>Users Manager (${list.length})</h3>
+              <small style="color:var(--muted);">Customer passwords are never stored or displayed for security.</small>
+            </div>
+            <div class="filter-bar">
+              <input id="userSearch" class="input" placeholder="Search business, email, UID..." value="${esc(state.userSearch)}" />
+              <select id="userStatusSel" class="select">
+                ${["all","active","suspended","banned"].map(s => `<option value="${s}" ${state.userFilterStatus === s ? "selected" : ""}>Status: ${s}</option>`).join("")}
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Business</th><th>Email</th><th>UID</th><th>Tier</th><th>Status</th><th>Requests</th><th>Multi-Site</th><th>Actions</th></tr></thead>
+                <tbody>
+                  ${list.map(u => {
+                    const uReqs = reqs.filter(r => r.userId === u.uid);
+                    return `
+                      <tr>
+                        <td><strong>${esc(u.businessName || "—")}</strong></td>
+                        <td>${esc(u.email || "—")}</td>
+                        <td><code>${esc(u.uid)}</code></td>
+                        <td>Tier ${esc(u.tier || 1)}</td>
+                        <td>${badge(u.accountStatus || "active")}</td>
+                        <td>${uReqs.length}</td>
+                        <td>${u.allowMultipleSites ? "Yes" : "No"}</td>
+                        <td>
+                          <div class="btn-row">
+                            <button type="button" class="btn btn-secondary btn-sm" data-manage-user="${esc(u.uid)}">Manage Profile</button>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="window.__copyRaw('${esc(u.email || "")}')">Copy Email</button>
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("") || `<tr><td colspan="8">No users found.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("userSearch").oninput = e => { state.userSearch = e.target.value; renderUsers(ws); };
+        document.getElementById("userStatusSel").onchange = e => { state.userFilterStatus = e.target.value; renderUsers(ws); };
+        ws.querySelectorAll("[data-manage-user]").forEach(btn => {
+          btn.onclick = () => openUserModal(btn.dataset.manageUser);
+        });
+      }
+
+      function openUserModal(uid) {
+        const u = state.users[uid];
+        if (!u) return;
+
+        openModal(
+          `User Profile — ${u.businessName || u.email}`,
+          `
+            <div class="form-grid-2">
+              <div class="field">
+                <label>Business Name</label>
+                <input id="uBiz" class="input" value="${esc(u.businessName || "")}" />
+              </div>
+              <div class="field">
+                <label>Tier</label>
+                <select id="uTier" class="select">
+                  ${[1,2,3,4,5].map(t => `<option value="${t}" ${Number(u.tier || 1) === t ? "selected" : ""}>Tier ${t}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label>Max Sites</label>
+                <input id="uMaxSites" class="input" type="number" min="1" value="${esc(u.maximumSites || 1)}" />
+              </div>
+              <div class="field">
+                <label>Max Pages</label>
+                <input id="uMaxPages" class="input" type="number" min="1" value="${esc(u.maximumPages || 1)}" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <label class="detail-box" style="display:flex;gap:0.5rem;align-items:center;cursor:pointer;">
+                <input id="uMultiSite" type="checkbox" ${u.allowMultipleSites ? "checked" : ""} />
+                <span>Allow Multiple Sites</span>
+              </label>
+              <label class="detail-box" style="display:flex;gap:0.5rem;align-items:center;cursor:pointer;">
+                <input id="uMultiPage" type="checkbox" ${u.allowMultiplePages ? "checked" : ""} />
+                <span>Allow Multiple Pages</span>
+              </label>
+            </div>
+            <div class="field">
+              <label>Ban / Suspension Reason</label>
+              <input id="uReason" class="input" value="${esc(u.restrictionReason || "")}" />
+            </div>
+          `,
+          [
+            {
+              label: "Save Profile & Permissions",
+              className: "btn-primary",
+              onClick: async () => {
+                const payload = {
+                  businessName: document.getElementById("uBiz").value.trim(),
+                  tier: Number(document.getElementById("uTier").value),
+                  maximumSites: Number(document.getElementById("uMaxSites").value || 1),
+                  maximumPages: Number(document.getElementById("uMaxPages").value || 1),
+                  allowMultipleSites: document.getElementById("uMultiSite").checked,
+                  allowMultiplePages: document.getElementById("uMultiPage").checked,
+                  updatedAt: firebase.database.ServerValue.TIMESTAMP
+                };
+                await db.ref("users/" + uid).update(payload);
+                await writeAudit("user_permissions_updated", uid, null, JSON.stringify(payload));
+                showToast("User profile updated.");
+              }
+            },
+            {
+              label: "Clear Spam Lock",
+              className: "btn-secondary",
+              onClick: async () => {
+                await db.ref("users/" + uid + "/spamLockUntil").remove();
+                await writeAudit("user_spam_lock_cleared", uid, null, "");
+                showToast("Spam restriction cleared.");
+              }
+            },
+            {
+              label: "Ban Account",
+              className: "btn-dark-danger",
+              onClick: async () => {
+                const reason = document.getElementById("uReason").value.trim() || "Account restricted following review.";
+                await db.ref("users/" + uid).update({
+                  accountStatus: "banned",
+                  restrictionReason: reason,
+                  bannedAt: firebase.database.ServerValue.TIMESTAMP,
+                  updatedAt: firebase.database.ServerValue.TIMESTAMP
+                });
+                await writeAudit("user_banned", uid, null, reason);
+                showToast("Account banned.");
+              }
+            },
+            {
+              label: "Restore Account",
+              className: "btn-success",
+              onClick: async () => {
+                await db.ref("users/" + uid).update({
+                  accountStatus: "active",
+                  restrictionReason: "",
+                  restoredAt: firebase.database.ServerValue.TIMESTAMP,
+                  updatedAt: firebase.database.ServerValue.TIMESTAMP
+                });
+                await pushUserNotification(uid, "Account Restored", "Your Kasuu Network account access has been restored.");
+                await writeAudit("user_restored", uid, null, "");
+                showToast("Account restored.");
+              }
+            }
+          ]
+        );
+      }
+
+      /* --- 7.4 WEBSITE MANAGEMENT --- */
+      function renderWebsites(ws) {
+        const sites = Object.entries(state.requests)
+          .map(([id, r]) => ({ id, ...r }))
+          .filter(r => r.status === "approved" || r.siteUrl || r.adminUrl);
+
+        ws.innerHTML = `
+          <div class="card">
+            <div class="card-head"><h3>Website Management (${sites.length})</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Business</th><th>Email</th><th>Tier</th><th>Status</th><th>Website URL</th><th>Admin URL</th><th>Actions</th></tr></thead>
+                <tbody>
+                  ${sites.map(s => `
+                    <tr>
+                      <td><strong>${esc(s.businessName || "—")}</strong></td>
+                      <td>${esc(s.email || "—")}</td>
+                      <td>Tier ${esc(s.tier)}</td>
+                      <td>${badge(s.status)}</td>
+                      <td>${s.siteUrl ? `<a href="${esc(s.siteUrl)}" target="_blank" rel="noopener noreferrer">${esc(s.siteUrl)}</a>` : "—"}</td>
+                      <td>${s.adminUrl ? `<a href="${esc(s.adminUrl)}" target="_blank" rel="noopener noreferrer">${esc(s.adminUrl)}</a>` : "—"}</td>
+                      <td><button type="button" class="btn btn-secondary btn-sm" data-open-req="${esc(s.id)}">Edit URLs</button></td>
+                    </tr>
+                  `).join("") || `<tr><td colspan="7">No assigned websites yet.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        ws.querySelectorAll("[data-open-req]").forEach(btn => {
+          btn.onclick = () => openRequestModal(btn.dataset.openReq);
+        });
+      }
+
+      /* --- 7.5 MESSAGES & ANNOUNCEMENTS --- */
+      function renderMessages(ws) {
+        const users = Object.entries(state.users);
+        const announcements = Object.entries(state.announcements).map(([id, a]) => ({ id, ...a })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        ws.innerHTML = `
+          <div class="sub-tabs">
+            <button type="button" class="sub-tab ${state.msgTab === "individual" ? "active" : ""}" id="tabMsgInd">Individual Messages</button>
+            <button type="button" class="sub-tab ${state.msgTab === "broadcast" ? "active" : ""}" id="tabMsgBcast">Broadcast Announcements</button>
+          </div>
+          ${state.msgTab === "individual" ? `
+            <div class="card">
+              <div class="card-head"><h3>Send Private Message</h3></div>
+              <form id="formPrivateMsg">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label>Select Customer</label>
+                    <select id="msgUser" class="select" required>
+                      ${users.map(([uid, u]) => `<option value="${esc(uid)}">${esc(u.businessName || u.email)} (${esc(u.email)})</option>`).join("")}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Category</label>
+                    <select id="msgCat" class="select">
+                      <option>Website Request Update</option>
+                      <option>Additional Information Required</option>
+                      <option>Website Development Progress</option>
+                      <option>Website Approval</option>
+                      <option>General Support</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field"><label>Subject</label><input id="msgSubj" class="input" required /></div>
+                <div class="field"><label>Message</label><textarea id="msgBody" class="textarea" required></textarea></div>
+                <button type="submit" class="btn btn-primary">Send Message</button>
+              </form>
+            </div>
+          ` : `
+            <div class="card">
+              <div class="card-head"><h3>Broadcast Announcement</h3></div>
+              <form id="formBroadcast">
+                <div class="form-grid-2">
+                  <div class="field"><label>Title</label><input id="bcastTitle" class="input" required /></div>
+                  <div class="field">
+                    <label>Audience</label>
+                    <select id="bcastAud" class="select">
+                      <option value="all">All registered users</option>
+                      <option value="active">Active users only</option>
+                      <option value="tier_1">Tier 1</option>
+                      <option value="tier_2">Tier 2</option>
+                      <option value="tier_3">Tier 3</option>
+                      <option value="tier_4">Tier 4</option>
+                      <option value="tier_5">Tier 5</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field"><label>Message</label><textarea id="bcastBody" class="textarea" required></textarea></div>
+                <button type="submit" class="btn btn-primary">Publish Broadcast</button>
+              </form>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Published Announcements (${announcements.length})</h3></div>
+              ${announcements.map(a => `<div class="detail-box"><strong>${esc(a.title)} (${esc(a.audience)})</strong>${esc(a.message)}<div style="font-size:0.75rem;color:var(--muted);margin-top:0.25rem;">${fmtDate(a.createdAt)}</div></div>`).join("") || "<p>No announcements yet.</p>"}
+            </div>
+          `}
+        `;
+
+        document.getElementById("tabMsgInd").onclick = () => { state.msgTab = "individual"; renderMessages(ws); };
+        document.getElementById("tabMsgBcast").onclick = () => { state.msgTab = "broadcast"; renderMessages(ws); };
+
+        const formPriv = document.getElementById("formPrivateMsg");
+        if (formPriv) {
+          formPriv.onsubmit = async (e) => {
+            e.preventDefault();
+            const uid = document.getElementById("msgUser").value;
+            const cat = document.getElementById("msgCat").value;
+            const subj = document.getElementById("msgSubj").value.trim();
+            const body = document.getElementById("msgBody").value.trim();
+            await db.ref("messages/" + uid).push({
+              senderType: "admin",
+              subject: subj,
+              message: body,
+              category: cat,
+              read: false,
+              createdAt: firebase.database.ServerValue.TIMESTAMP
+            });
+            await pushUserNotification(uid, subj, body, "message");
+            await writeAudit("private_message_sent", uid, null, subj);
+            showToast("Message sent.");
+            formPriv.reset();
+          };
+        }
+
+        const formB = document.getElementById("formBroadcast");
+        if (formB) {
+          formB.onsubmit = async (e) => {
+            e.preventDefault();
+            const title = document.getElementById("bcastTitle").value.trim();
+            const audience = document.getElementById("bcastAud").value;
+            const message = document.getElementById("bcastBody").value.trim();
+            await db.ref("announcements").push({
+              title, audience, message, published: true, createdAt: firebase.database.ServerValue.TIMESTAMP
+            });
+            await writeAudit("broadcast_published", null, null, `${title} (${audience})`);
+            showToast("Broadcast published.");
+            formB.reset();
+          };
+        }
+      }
+
+      /* --- 7.6 PASSWORD RESET ASSISTANCE --- */
+      function renderResets(ws) {
+        const list = Object.entries(state.passwordResets).map(([id, r]) => ({ id, ...r })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        ws.innerHTML = `
+          <div class="card">
+            <div class="card-head"><h3>Password Reset Assistance (${list.length})</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Email</th><th>User ID</th><th>Status</th><th>Requested</th><th>Actions</th></tr></thead>
+                <tbody>
+                  ${list.map(r => `
+                    <tr>
+                      <td>${esc(r.email)}</td>
+                      <td><code>${esc(r.userId || "—")}</code></td>
+                      <td>${badge(r.status || "open")}</td>
+                      <td>${fmtDate(r.createdAt)}</td>
+                      <td>
+                        <div class="btn-row">
+                          <button type="button" class="btn btn-ghost btn-sm" onclick="window.__copyRaw('${esc(r.email)}')">Copy Email</button>
+                          <button type="button" class="btn btn-secondary btn-sm" data-send-reset="${esc(r.email)}" data-rid="${esc(r.id)}">Send Reset Email</button>
+                          <button type="button" class="btn btn-primary btn-sm" data-resolve-reset="${esc(r.id)}">Mark Resolved</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join("") || `<tr><td colspan="5">No password reset requests.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+
+        ws.querySelectorAll("[data-send-reset]").forEach(btn => {
+          btn.onclick = async () => {
+            const email = btn.dataset.sendReset;
+            const rid = btn.dataset.rid;
+            try {
+              await auth.sendPasswordResetEmail(email);
+              await db.ref("password_resets/" + rid).update({ status: "email_sent", updatedAt: firebase.database.ServerValue.TIMESTAMP });
+              await writeAudit("password_reset_email_sent", null, rid, email);
+              showToast("Reset email sent to " + email);
+            } catch (err) {
+              showToast("Failed: " + err.message);
+            }
+          };
+        });
+
+        ws.querySelectorAll("[data-resolve-reset]").forEach(btn => {
+          btn.onclick = async () => {
+            const rid = btn.dataset.resolveReset;
+            await db.ref("password_resets/" + rid).update({ status: "resolved", resolvedAt: firebase.database.ServerValue.TIMESTAMP });
+            await writeAudit("password_reset_resolved", null, rid, "");
+            showToast("Marked resolved.");
+          };
+        });
+      }
+
+      /* --- 7.7 INTERFACE & CMS EDITOR --- */
+      function renderCMS(ws) {
+        const w = state.uiConfig.welcome;
+        const sm = state.uiConfig.statusMessages;
+        const t = state.uiConfig.tiers[state.cmsTierIdx] || DEFAULT_TIERS[0];
+
+        ws.innerHTML = `
+          <div class="sub-tabs">
+            <button type="button" class="sub-tab ${state.cmsTab === "welcome" ? "active" : ""}" id="cmsTabW">Welcome Popup</button>
+            <button type="button" class="sub-tab ${state.cmsTab === "status" ? "active" : ""}" id="cmsTabS">Status Messages</button>
+            <button type="button" class="sub-tab ${state.cmsTab === "tiers" ? "active" : ""}" id="cmsTabT">Tier Cards & Images</button>
+          </div>
+          ${state.cmsTab === "welcome" ? `
+            <div class="card">
+              <div class="card-head"><h3>Welcome Popup Editor</h3></div>
+              <form id="formCmsWelcome">
+                <div class="field"><label>Title</label><input id="wTitle" class="input" value="${esc(w.title)}" /></div>
+                <div class="field"><label>Body</label><textarea id="wBody" class="textarea" style="min-height:150px;">${esc(w.body)}</textarea></div>
+                <label class="detail-box" style="display:flex;gap:0.5rem;align-items:center;cursor:pointer;">
+                  <input id="wVis" type="checkbox" ${w.visible !== false ? "checked" : ""} />
+                  <span>Show welcome modal to first-time users</span>
+                </label>
+                <button type="submit" class="btn btn-primary">Save Welcome Config</button>
+              </form>
+            </div>
+          ` : state.cmsTab === "status" ? `
+            <div class="card">
+              <div class="card-head"><h3>Status Messages Editor</h3></div>
+              <form id="formCmsStatus">
+                <div class="form-grid-2">
+                  <div class="field"><label>Pending</label><input id="smPend" class="input" value="${esc(sm.pending || "")}" /></div>
+                  <div class="field"><label>In Progress</label><input id="smProg" class="input" value="${esc(sm.in_progress || "")}" /></div>
+                  <div class="field"><label>Approved</label><input id="smApp" class="input" value="${esc(sm.approved || "")}" /></div>
+                  <div class="field"><label>Congratulations Title</label><input id="smCong" class="input" value="${esc(sm.congrats || "")}" /></div>
+                  <div class="field"><label>Rejected</label><input id="smRej" class="input" value="${esc(sm.rejected || "")}" /></div>
+                  <div class="field"><label>Spam Deleted</label><input id="smSpam" class="input" value="${esc(sm.deleted_spam || "")}" /></div>
+                  <div class="field"><label>Banned</label><input id="smBan" class="input" value="${esc(sm.banned || "")}" /></div>
+                  <div class="field"><label>Restored</label><input id="smRest" class="input" value="${esc(sm.restored || "")}" /></div>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Status Messages</button>
+              </form>
+            </div>
+          ` : `
+            <div class="card">
+              <div class="card-head">
+                <h3>Tier Card & Preview Image Editor</h3>
+                <select id="cmsTierSel" class="select" style="max-width:180px;">
+                  ${DEFAULT_TIERS.map((x, i) => `<option value="${i}" ${state.cmsTierIdx === i ? "selected" : ""}>${esc(x.code)}</option>`).join("")}
+                </select>
+              </div>
+              <form id="formCmsTier">
+                <div class="form-grid-2">
+                  <div class="field"><label>Title</label><input id="tTitle" class="input" value="${esc(t.title)}" /></div>
+                  <div class="field"><label>Price Label</label><input id="tPrice" class="input" value="${esc(t.price || "")}" /></div>
+                </div>
+                <div class="field"><label>Subtitle</label><input id="tSub" class="input" value="${esc(t.subtitle || "")}" /></div>
+                <div class="field"><label>Description</label><textarea id="tDesc" class="textarea">${esc(t.description || "")}</textarea></div>
+                <div class="field">
+                  <label>Preview Image URL</label>
+                  <input id="tImg" class="input" type="url" value="${esc(t.imageUrl || "")}" placeholder="https://..." />
+                  ${t.imageUrl && isSafeHttpUrl(t.imageUrl) ? `<div class="thumb-row"><div class="thumb-box"><img src="${esc(t.imageUrl)}" alt="Tier preview" /></div></div>` : ""}
+                </div>
+                <div class="field"><label>Features (one per line)</label><textarea id="tFeat" class="textarea">${esc((t.features || []).join("\n"))}</textarea></div>
+                <button type="submit" class="btn btn-primary">Save Tier Changes</button>
+              </form>
+            </div>
+          `}
+        `;
+
+        document.getElementById("cmsTabW").onclick = () => { state.cmsTab = "welcome"; renderCMS(ws); };
+        document.getElementById("cmsTabS").onclick = () => { state.cmsTab = "status"; renderCMS(ws); };
+        document.getElementById("cmsTabT").onclick = () => { state.cmsTab = "tiers"; renderCMS(ws); };
+
+        const fw = document.getElementById("formCmsWelcome");
+        if (fw) fw.onsubmit = async (e) => {
+          e.preventDefault();
+          const payload = { title: document.getElementById("wTitle").value.trim(), body: document.getElementById("wBody").value, visible: document.getElementById("wVis").checked };
+          await db.ref("ui_config/welcome").set(payload);
+          await writeAudit("cms_welcome_updated", null, null, payload.title);
+          showToast("Welcome popup updated.");
+        };
+
+        const fs = document.getElementById("formCmsStatus");
+        if (fs) fs.onsubmit = async (e) => {
+          e.preventDefault();
+          const payload = {
+            pending: document.getElementById("smPend").value.trim(),
+            in_progress: document.getElementById("smProg").value.trim(),
+            approved: document.getElementById("smApp").value.trim(),
+            congrats: document.getElementById("smCong").value.trim(),
+            rejected: document.getElementById("smRej").value.trim(),
+            deleted_spam: document.getElementById("smSpam").value.trim(),
+            banned: document.getElementById("smBan").value.trim(),
+            restored: document.getElementById("smRest").value.trim()
+          };
+          await db.ref("ui_config/statusMessages").set(payload);
+          await writeAudit("cms_status_messages_updated", null, null, "");
+          showToast("Status messages updated.");
+        };
+
+        const tSel = document.getElementById("cmsTierSel");
+        if (tSel) tSel.onchange = e => { state.cmsTierIdx = Number(e.target.value); renderCMS(ws); };
+
+        const ft = document.getElementById("formCmsTier");
+        if (ft) ft.onsubmit = async (e) => {
+          e.preventDefault();
+          const img = document.getElementById("tImg").value.trim();
+          if (img && !isSafeHttpUrl(img)) { showToast("Invalid image URL."); return; }
+          const updated = [...state.uiConfig.tiers];
+          updated[state.cmsTierIdx] = {
+            ...updated[state.cmsTierIdx],
+            title: document.getElementById("tTitle").value.trim(),
+            price: document.getElementById("tPrice").value.trim(),
+            subtitle: document.getElementById("tSub").value.trim(),
+            description: document.getElementById("tDesc").value.trim(),
+            imageUrl: img,
+            features: document.getElementById("tFeat").value.split("\n").map(x => x.trim()).filter(Boolean)
+          };
+          await db.ref("ui_config/tiers").set(updated);
+          await writeAudit("cms_tier_updated", null, null, `Tier ${state.cmsTierIdx + 1}`);
+          showToast("Tier configuration saved.");
+        };
+      }
+
+      /* --- 7.8 PUBLISHED SITES SHOWCASE --- */
+      function renderShowcase(ws) {
+        const list = Object.entries(state.publishedSites)
+          .map(([id, s]) => ({ id, ...s }))
+          .filter(s => !state.showcaseSearch || `${s.title} ${s.category || ""}`.toLowerCase().includes(state.showcaseSearch.toLowerCase()))
+          .sort((a, b) => (a.displayOrder || 999) - (b.displayOrder || 999));
+
+        const editing = state.editingShowcaseId ? state.publishedSites[state.editingShowcaseId] : null;
+
+        ws.innerHTML = `
+          <div class="card">
+            <div class="card-head"><h3>${editing ? "Edit Showcase Entry" : "Add Published Site Showcase"}</h3></div>
+            <form id="formShowcase">
+              <div class="form-grid-2">
+                <div class="field"><label>Title</label><input id="scTitle" class="input" required value="${esc(editing ? editing.title : "")}" /></div>
+                <div class="field"><label>Category</label><input id="scCat" class="input" value="${esc(editing ? editing.category || "" : "")}" /></div>
+                <div class="field"><label>Public URL</label><input id="scUrl" class="input" type="url" required value="${esc(editing ? editing.siteUrl || "" : "")}" /></div>
+                <div class="field"><label>Display Order</label><input id="scOrder" class="input" type="number" value="${esc(editing ? editing.displayOrder || 1 : list.length + 1)}" /></div>
+              </div>
+              <div class="field"><label>Description</label><textarea id="scDesc" class="textarea">${esc(editing ? editing.description || "" : "")}</textarea></div>
+              <div class="field">
+                <label>Screenshot URLs (one per line)</label>
+                <textarea id="scShots" class="textarea" placeholder="https://.../shot1.png">${esc(editing && Array.isArray(editing.screenshots) ? editing.screenshots.join("\n") : "")}</textarea>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">${editing ? "Update Entry" : "Add Showcase"}</button>
+                ${editing ? `<button type="button" class="btn btn-ghost" id="btnCancelScEdit">Cancel</button>` : ""}
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Showcase Entries (${list.length})</h3>
+              <input id="scSearch" class="input" style="max-width:240px;" placeholder="Search..." value="${esc(state.showcaseSearch)}" />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Order</th><th>Title</th><th>Category</th><th>URL</th><th>Shots</th><th>Actions</th></tr></thead>
+                <tbody>
+                  ${list.map(s => `
+                    <tr>
+                      <td>${esc(s.displayOrder || "—")}</td>
+                      <td><strong>${esc(s.title)}</strong></td>
+                      <td>${esc(s.category || "—")}</td>
+                      <td>${esc(s.siteUrl || "—")}</td>
+                      <td>${Array.isArray(s.screenshots) ? s.screenshots.length : 0}</td>
+                      <td>
+                        <div class="btn-row">
+                          <button type="button" class="btn btn-secondary btn-sm" data-edit-sc="${esc(s.id)}">Edit</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-del-sc="${esc(s.id)}">Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join("") || `<tr><td colspan="6">No showcase entries.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("scSearch").oninput = e => { state.showcaseSearch = e.target.value; renderShowcase(ws); };
+        const btnCancel = document.getElementById("btnCancelScEdit");
+        if (btnCancel) btnCancel.onclick = () => { state.editingShowcaseId = null; renderShowcase(ws); };
+
+        document.getElementById("formShowcase").onsubmit = async (e) => {
+          e.preventDefault();
+          const url = document.getElementById("scUrl").value.trim();
+          if (!isSafeHttpUrl(url)) { showToast("Invalid URL."); return; }
+          const shots = document.getElementById("scShots").value.split("\n").map(x => x.trim()).filter(isSafeHttpUrl);
+          const payload = {
+            title: document.getElementById("scTitle").value.trim(),
+            category: document.getElementById("scCat").value.trim(),
+            siteUrl: url,
+            displayOrder: Number(document.getElementById("scOrder").value || 1),
+            description: document.getElementById("scDesc").value.trim(),
+            screenshots: shots,
+            published: true,
+            updatedAt: firebase.database.ServerValue.TIMESTAMP
+          };
+          if (state.editingShowcaseId) {
+            await db.ref("published_sites/" + state.editingShowcaseId).update(payload);
+            await writeAudit("showcase_updated", null, null, payload.title);
+            state.editingShowcaseId = null;
+          } else {
+            payload.createdAt = firebase.database.ServerValue.TIMESTAMP;
+            await db.ref("published_sites").push(payload);
+            await writeAudit("showcase_created", null, null, payload.title);
+          }
+          showToast("Showcase saved.");
+        };
+
+        ws.querySelectorAll("[data-edit-sc]").forEach(btn => {
+          btn.onclick = () => { state.editingShowcaseId = btn.dataset.editSc; renderShowcase(ws); };
+        });
+        ws.querySelectorAll("[data-del-sc]").forEach(btn => {
+          btn.onclick = () => {
+            const id = btn.dataset.delSc;
+            openModal("Delete Showcase Entry", "<p>Remove this website from the public showcase?</p>", [
+              { label: "Cancel", className: "btn-ghost" },
+              {
+                label: "Delete",
+                className: "btn-danger",
+                onClick: async () => {
+                  await db.ref("published_sites/" + id).remove();
+                  await writeAudit("showcase_deleted", null, null, id);
+                  showToast("Showcase deleted.");
+                }
+              }
+            ]);
+          };
+        });
+      }
+
+      /* --- 7.9 TIER & PERMISSIONS MANAGER --- */
+      function renderTiersManager(ws) {
+        ws.innerHTML = `
+          <div class="card">
+            <div class="card-head"><h3>Tier Defaults & Availability</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Tier</th><th>Title</th><th>Multi-Pages Default</th><th>Multi-Sites Default</th><th>Max Pages</th><th>Max Sites</th></tr></thead>
+                <tbody>
+                  ${state.uiConfig.tiers.map(t => `
+                    <tr>
+                      <td><strong>${esc(t.code)}</strong></td>
+                      <td>${esc(t.title)}</td>
+                      <td>${t.defaultMultiplePages ? "Yes" : "No"}</td>
+                      <td>${t.defaultMultipleSites ? "Yes" : "No"}</td>
+                      <td>${esc(t.defaultMaxPages || 1)}</td>
+                      <td>${esc(t.defaultMaxSites || 1)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      /* --- 7.10 ACTIVITY & AUDIT LOG --- */
+      function renderAudit(ws) {
+        const logs = Object.entries(state.auditLogs).map(([id, l]) => ({ id, ...l })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        ws.innerHTML = `
+          <div class="card">
+            <div class="card-head"><h3>Activity & Audit Log (${logs.length})</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Timestamp</th><th>Admin</th><th>Action</th><th>Target User</th><th>Request</th><th>Details</th></tr></thead>
+                <tbody>
+                  ${logs.map(l => `
+                    <tr>
+                      <td>${fmtDate(l.createdAt)}</td>
+                      <td>${esc(l.administratorEmail || l.administratorUid || "—")}</td>
+                      <td><strong>${esc(l.action)}</strong></td>
+                      <td><code>${esc(l.targetUserId || "—")}</code></td>
+                      <td><code>${esc(l.targetRequestId || "—")}</code></td>
+                      <td>${esc(l.details || "—")}</td>
+                    </tr>
+                  `).join("") || `<tr><td colspan="6">No audit entries.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      /* --- 7.11 GENERAL SETTINGS --- */
+      function renderSettings(ws) {
+        const st = state.uiConfig.settings;
+        const sup = state.uiConfig.support;
+        ws.innerHTML = `
+          <div class="card">
+            <div class="card-head"><h3>General Settings</h3></div>
+            <div class="detail-box"><strong>Authorized Admin Email</strong>${esc(ADMIN_CONFIG.authorizedEmail)}</div>
+            <div class="detail-box"><strong>Authorized Admin UID</strong><code>${esc(ADMIN_CONFIG.authorizedUid)}</code></div>
+            <form id="formGeneralSettings">
+              <div class="form-grid-2">
+                <div class="field"><label>Support Email</label><input id="supEmail" class="input" type="email" value="${esc(sup.email || ADMIN_CONFIG.supportEmail)}" /></div>
+                <div class="field"><label>Default Spam Restriction Days</label><input id="spamDays" class="input" type="number" min="1" value="${esc(st.spamDays || 7)}" /></div>
+              </div>
+              <label class="detail-box" style="display:flex;gap:0.5rem;align-items:center;cursor:pointer;">
+                <input id="maintMode" type="checkbox" ${st.maintenanceMode ? "checked" : ""} />
+                <span>Enable Maintenance Mode notice</span>
+              </label>
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+            </form>
+          </div>
+        `;
+
+        document.getElementById("formGeneralSettings").onsubmit = async (e) => {
+          e.preventDefault();
+          await db.ref("ui_config/support/email").set(document.getElementById("supEmail").value.trim());
+          await db.ref("ui_config/settings").update({
+            spamDays: Number(document.getElementById("spamDays").value || 7),
+            maintenanceMode: document.getElementById("maintMode").checked
+          });
+          await writeAudit("general_settings_updated", null, null, "");
+          showToast("Settings saved.");
+        };
+      }
+
+      /* =====================================================================
+         8. BOOTSTRAP
+         ===================================================================== */
+      initConnection();
+      renderNav();
+
+      auth.onAuthStateChanged(user => {
+        state.adminUser = user;
+        const gate = document.getElementById("authGate");
+        const shell = document.getElementById("adminShell");
+        const alertEl = document.getElementById("gateAlert");
+        const deniedBtn = document.getElementById("deniedActions");
+
+        if (!user) {
+          state.authorized = false;
+          detachAllListeners();
+          shell.classList.add("hidden");
+          gate.classList.remove("hidden");
+          deniedBtn.classList.add("hidden");
+          return;
+        }
+
+        if (!isAuthorizedAdmin(user)) {
+          state.authorized = false;
+          detachAllListeners();
+          shell.classList.add("hidden");
+          gate.classList.remove("hidden");
+          alertEl.textContent = "Access Denied. This account is not authorized to access the Kasuu Network administration dashboard.";
+          alertEl.classList.remove("hidden");
+          deniedBtn.classList.remove("hidden");
+          return;
+        }
+
+        state.authorized = true;
+        alertEl.classList.add("hidden");
+        deniedBtn.classList.add("hidden");
+        gate.classList.add("hidden");
+        shell.classList.remove("hidden");
+        document.getElementById("adminBadgeEmail").textContent = user.email;
+        attachAdminListeners();
+        renderWorkspace();
+      });
+    })();
+  </script>
+</body>
+</html>
