@@ -511,7 +511,6 @@
           },
           tiers: DEFAULT_TIERS
         },
-        // Filters
         reqFilterStatus: "all",
         reqFilterTier: "all",
         reqSearch: "",
@@ -552,7 +551,7 @@
         el.textContent = msg;
         el.classList.remove("hidden");
         clearTimeout(el._t);
-        el._t = setTimeout(() => el.classList.add("hidden"), 3000);
+        el._t = setTimeout(() => el.classList.add("hidden"), 3500);
       }
 
       function copyText(text, label = "Copied") {
@@ -584,9 +583,20 @@
           btn.type = "button";
           btn.className = "btn " + (b.className || "btn-primary");
           btn.textContent = b.label;
-          btn.onclick = () => {
-            if (b.close !== false) closeModal();
-            if (b.onClick) b.onClick();
+          btn.onclick = async () => {
+            btn.disabled = true;
+            try {
+              if (b.onClick) {
+                const res = await b.onClick();
+                if (res === false) return;
+              }
+              if (b.close !== false) closeModal();
+            } catch (err) {
+              console.error("Modal action failed:", err);
+              showToast("Failed: " + (err && err.message ? err.message : "Permission denied or network error."));
+            } finally {
+              btn.disabled = false;
+            }
           };
           foot.appendChild(btn);
         });
@@ -617,20 +627,26 @@
             details: details || "",
             createdAt: firebase.database.ServerValue.TIMESTAMP
           });
-        } catch {}
+        } catch (err) {
+          console.warn("Audit log write failed:", err);
+        }
       }
 
       async function pushUserNotification(uid, title, message, type = "info", imageUrl = "") {
         if (!uid) return;
-        await db.ref("account_notifications/" + uid).push({
-          title,
-          message,
-          type,
-          imageUrl: imageUrl || "",
-          sender: "Kasuu Network Admin",
-          read: false,
-          createdAt: firebase.database.ServerValue.TIMESTAMP
-        });
+        try {
+          await db.ref("account_notifications/" + uid).push({
+            title,
+            message,
+            type,
+            imageUrl: imageUrl || "",
+            sender: "Kasuu Network Admin",
+            read: false,
+            createdAt: firebase.database.ServerValue.TIMESTAMP
+          });
+        } catch (err) {
+          console.warn("User notification write failed:", err);
+        }
       }
 
       /* =====================================================================
@@ -673,6 +689,9 @@
             state[key] = snap.val() || {};
             if (extraRender) extraRender();
             renderWorkspace();
+          }, err => {
+            console.error("Listener error on " + path + ":", err);
+            showToast("Read error on " + path + ": " + err.message);
           });
         };
 
@@ -981,8 +1000,8 @@
               onClick: async () => {
                 const siteUrl = document.getElementById("mSiteUrl").value.trim();
                 const adminUrl = document.getElementById("mAdminUrl").value.trim();
-                if (siteUrl && !isSafeHttpUrl(siteUrl)) { showToast("Invalid Public Website URL."); return; }
-                if (adminUrl && !isSafeHttpUrl(adminUrl)) { showToast("Invalid Admin Dashboard URL."); return; }
+                if (siteUrl && !isSafeHttpUrl(siteUrl)) { showToast("Invalid Public Website URL (include https://)."); return false; }
+                if (adminUrl && !isSafeHttpUrl(adminUrl)) { showToast("Invalid Admin Dashboard URL (include https://)."); return false; }
                 await db.ref("requests/" + reqId).update({
                   siteUrl,
                   adminUrl,
@@ -1006,13 +1025,12 @@
             {
               label: "Mark as Successful / Approve",
               className: "btn-success",
-              close: false,
               onClick: async () => {
                 const siteUrl = document.getElementById("mSiteUrl").value.trim();
                 const adminUrl = document.getElementById("mAdminUrl").value.trim();
-                if (!isSafeHttpUrl(siteUrl)) { showToast("Valid Public Website URL is required to approve."); return; }
-                if (Number(r.tier) >= 4 && !isSafeHttpUrl(adminUrl)) { showToast("Valid Admin Dashboard URL is required for Tier 4+."); return; }
-                if (adminUrl && !isSafeHttpUrl(adminUrl)) { showToast("Invalid Admin Dashboard URL."); return; }
+                if (!isSafeHttpUrl(siteUrl)) { showToast("Valid Public Website URL (https://...) is required to approve."); return false; }
+                if (Number(r.tier) >= 4 && !isSafeHttpUrl(adminUrl)) { showToast("Valid Admin Dashboard URL (https://...) is required for Tier 4+."); return false; }
+                if (adminUrl && !isSafeHttpUrl(adminUrl)) { showToast("Invalid Admin Dashboard URL (include https://)."); return false; }
                 const now = Date.now();
                 await db.ref("requests/" + reqId).update({
                   status: "approved",
@@ -1027,7 +1045,6 @@
                   await pushUserNotification(r.userId, "Website Approved", `Your website is live at ${siteUrl}`);
                 }
                 await writeAudit("request_approved", r.userId, reqId, siteUrl);
-                closeModal();
                 showToast("Request approved and published.");
               }
             },
@@ -1035,7 +1052,8 @@
               label: "Reject",
               className: "btn-warning",
               onClick: async () => {
-                const reason = document.getElementById("mRejectReason").value.trim();
+                const reasonEl = document.getElementById("mRejectReason");
+                const reason = reasonEl ? reasonEl.value.trim() : "";
                 await db.ref("requests/" + reqId).update({
                   status: "rejected",
                   rejectionReason: reason,
@@ -1060,10 +1078,10 @@
                 });
                 if (r.userId) {
                   await db.ref("users/" + r.userId).update({ spamLockUntil: lockUntil, updatedAt: now });
-                  await pushUserNotification(r.userId, "Request Removed", "Removed due to spam review. 7-day restriction applied.");
+                  await pushUserNotification(r.userId, "Request Removed", `Removed due to spam review. ${days}-day restriction applied.`);
                 }
                 await writeAudit("request_deleted_spam", r.userId, reqId, `Lock until ${new Date(lockUntil).toISOString()}`);
-                showToast("Marked as deleted_spam with 7-day lock.");
+                showToast(`Marked as deleted_spam with ${days}-day lock.`);
               }
             },
             {
@@ -1366,18 +1384,22 @@
             const cat = document.getElementById("msgCat").value;
             const subj = document.getElementById("msgSubj").value.trim();
             const body = document.getElementById("msgBody").value.trim();
-            await db.ref("messages/" + uid).push({
-              senderType: "admin",
-              subject: subj,
-              message: body,
-              category: cat,
-              read: false,
-              createdAt: firebase.database.ServerValue.TIMESTAMP
-            });
-            await pushUserNotification(uid, subj, body, "message");
-            await writeAudit("private_message_sent", uid, null, subj);
-            showToast("Message sent.");
-            formPriv.reset();
+            try {
+              await db.ref("messages/" + uid).push({
+                senderType: "admin",
+                subject: subj,
+                message: body,
+                category: cat,
+                read: false,
+                createdAt: firebase.database.ServerValue.TIMESTAMP
+              });
+              await pushUserNotification(uid, subj, body, "message");
+              await writeAudit("private_message_sent", uid, null, subj);
+              showToast("Message sent.");
+              formPriv.reset();
+            } catch (err) {
+              showToast("Failed: " + err.message);
+            }
           };
         }
 
@@ -1388,12 +1410,16 @@
             const title = document.getElementById("bcastTitle").value.trim();
             const audience = document.getElementById("bcastAud").value;
             const message = document.getElementById("bcastBody").value.trim();
-            await db.ref("announcements").push({
-              title, audience, message, published: true, createdAt: firebase.database.ServerValue.TIMESTAMP
-            });
-            await writeAudit("broadcast_published", null, null, `${title} (${audience})`);
-            showToast("Broadcast published.");
-            formB.reset();
+            try {
+              await db.ref("announcements").push({
+                title, audience, message, published: true, createdAt: firebase.database.ServerValue.TIMESTAMP
+              });
+              await writeAudit("broadcast_published", null, null, `${title} (${audience})`);
+              showToast("Broadcast published.");
+              formB.reset();
+            } catch (err) {
+              showToast("Failed: " + err.message);
+            }
           };
         }
       }
@@ -1447,9 +1473,13 @@
         ws.querySelectorAll("[data-resolve-reset]").forEach(btn => {
           btn.onclick = async () => {
             const rid = btn.dataset.resolveReset;
-            await db.ref("password_resets/" + rid).update({ status: "resolved", resolvedAt: firebase.database.ServerValue.TIMESTAMP });
-            await writeAudit("password_reset_resolved", null, rid, "");
-            showToast("Marked resolved.");
+            try {
+              await db.ref("password_resets/" + rid).update({ status: "resolved", resolvedAt: firebase.database.ServerValue.TIMESTAMP });
+              await writeAudit("password_reset_resolved", null, rid, "");
+              showToast("Marked resolved.");
+            } catch (err) {
+              showToast("Failed: " + err.message);
+            }
           };
         });
       }
@@ -1530,28 +1560,36 @@
         const fw = document.getElementById("formCmsWelcome");
         if (fw) fw.onsubmit = async (e) => {
           e.preventDefault();
-          const payload = { title: document.getElementById("wTitle").value.trim(), body: document.getElementById("wBody").value, visible: document.getElementById("wVis").checked };
-          await db.ref("ui_config/welcome").set(payload);
-          await writeAudit("cms_welcome_updated", null, null, payload.title);
-          showToast("Welcome popup updated.");
+          try {
+            const payload = { title: document.getElementById("wTitle").value.trim(), body: document.getElementById("wBody").value, visible: document.getElementById("wVis").checked };
+            await db.ref("ui_config/welcome").set(payload);
+            await writeAudit("cms_welcome_updated", null, null, payload.title);
+            showToast("Welcome popup updated.");
+          } catch (err) {
+            showToast("Failed: " + err.message);
+          }
         };
 
         const fs = document.getElementById("formCmsStatus");
         if (fs) fs.onsubmit = async (e) => {
           e.preventDefault();
-          const payload = {
-            pending: document.getElementById("smPend").value.trim(),
-            in_progress: document.getElementById("smProg").value.trim(),
-            approved: document.getElementById("smApp").value.trim(),
-            congrats: document.getElementById("smCong").value.trim(),
-            rejected: document.getElementById("smRej").value.trim(),
-            deleted_spam: document.getElementById("smSpam").value.trim(),
-            banned: document.getElementById("smBan").value.trim(),
-            restored: document.getElementById("smRest").value.trim()
-          };
-          await db.ref("ui_config/statusMessages").set(payload);
-          await writeAudit("cms_status_messages_updated", null, null, "");
-          showToast("Status messages updated.");
+          try {
+            const payload = {
+              pending: document.getElementById("smPend").value.trim(),
+              in_progress: document.getElementById("smProg").value.trim(),
+              approved: document.getElementById("smApp").value.trim(),
+              congrats: document.getElementById("smCong").value.trim(),
+              rejected: document.getElementById("smRej").value.trim(),
+              deleted_spam: document.getElementById("smSpam").value.trim(),
+              banned: document.getElementById("smBan").value.trim(),
+              restored: document.getElementById("smRest").value.trim()
+            };
+            await db.ref("ui_config/statusMessages").set(payload);
+            await writeAudit("cms_status_messages_updated", null, null, "");
+            showToast("Status messages updated.");
+          } catch (err) {
+            showToast("Failed: " + err.message);
+          }
         };
 
         const tSel = document.getElementById("cmsTierSel");
@@ -1562,19 +1600,23 @@
           e.preventDefault();
           const img = document.getElementById("tImg").value.trim();
           if (img && !isSafeHttpUrl(img)) { showToast("Invalid image URL."); return; }
-          const updated = [...state.uiConfig.tiers];
-          updated[state.cmsTierIdx] = {
-            ...updated[state.cmsTierIdx],
-            title: document.getElementById("tTitle").value.trim(),
-            price: document.getElementById("tPrice").value.trim(),
-            subtitle: document.getElementById("tSub").value.trim(),
-            description: document.getElementById("tDesc").value.trim(),
-            imageUrl: img,
-            features: document.getElementById("tFeat").value.split("\n").map(x => x.trim()).filter(Boolean)
-          };
-          await db.ref("ui_config/tiers").set(updated);
-          await writeAudit("cms_tier_updated", null, null, `Tier ${state.cmsTierIdx + 1}`);
-          showToast("Tier configuration saved.");
+          try {
+            const updated = [...state.uiConfig.tiers];
+            updated[state.cmsTierIdx] = {
+              ...updated[state.cmsTierIdx],
+              title: document.getElementById("tTitle").value.trim(),
+              price: document.getElementById("tPrice").value.trim(),
+              subtitle: document.getElementById("tSub").value.trim(),
+              description: document.getElementById("tDesc").value.trim(),
+              imageUrl: img,
+              features: document.getElementById("tFeat").value.split("\n").map(x => x.trim()).filter(Boolean)
+            };
+            await db.ref("ui_config/tiers").set(updated);
+            await writeAudit("cms_tier_updated", null, null, `Tier ${state.cmsTierIdx + 1}`);
+            showToast("Tier configuration saved.");
+          } catch (err) {
+            showToast("Failed: " + err.message);
+          }
         };
       }
 
@@ -1647,27 +1689,31 @@
           e.preventDefault();
           const url = document.getElementById("scUrl").value.trim();
           if (!isSafeHttpUrl(url)) { showToast("Invalid URL."); return; }
-          const shots = document.getElementById("scShots").value.split("\n").map(x => x.trim()).filter(isSafeHttpUrl);
-          const payload = {
-            title: document.getElementById("scTitle").value.trim(),
-            category: document.getElementById("scCat").value.trim(),
-            siteUrl: url,
-            displayOrder: Number(document.getElementById("scOrder").value || 1),
-            description: document.getElementById("scDesc").value.trim(),
-            screenshots: shots,
-            published: true,
-            updatedAt: firebase.database.ServerValue.TIMESTAMP
-          };
-          if (state.editingShowcaseId) {
-            await db.ref("published_sites/" + state.editingShowcaseId).update(payload);
-            await writeAudit("showcase_updated", null, null, payload.title);
-            state.editingShowcaseId = null;
-          } else {
-            payload.createdAt = firebase.database.ServerValue.TIMESTAMP;
-            await db.ref("published_sites").push(payload);
-            await writeAudit("showcase_created", null, null, payload.title);
+          try {
+            const shots = document.getElementById("scShots").value.split("\n").map(x => x.trim()).filter(isSafeHttpUrl);
+            const payload = {
+              title: document.getElementById("scTitle").value.trim(),
+              category: document.getElementById("scCat").value.trim(),
+              siteUrl: url,
+              displayOrder: Number(document.getElementById("scOrder").value || 1),
+              description: document.getElementById("scDesc").value.trim(),
+              screenshots: shots,
+              published: true,
+              updatedAt: firebase.database.ServerValue.TIMESTAMP
+            };
+            if (state.editingShowcaseId) {
+              await db.ref("published_sites/" + state.editingShowcaseId).update(payload);
+              await writeAudit("showcase_updated", null, null, payload.title);
+              state.editingShowcaseId = null;
+            } else {
+              payload.createdAt = firebase.database.ServerValue.TIMESTAMP;
+              await db.ref("published_sites").push(payload);
+              await writeAudit("showcase_created", null, null, payload.title);
+            }
+            showToast("Showcase saved.");
+          } catch (err) {
+            showToast("Failed: " + err.message);
           }
-          showToast("Showcase saved.");
         };
 
         ws.querySelectorAll("[data-edit-sc]").forEach(btn => {
@@ -1770,13 +1816,17 @@
 
         document.getElementById("formGeneralSettings").onsubmit = async (e) => {
           e.preventDefault();
-          await db.ref("ui_config/support/email").set(document.getElementById("supEmail").value.trim());
-          await db.ref("ui_config/settings").update({
-            spamDays: Number(document.getElementById("spamDays").value || 7),
-            maintenanceMode: document.getElementById("maintMode").checked
-          });
-          await writeAudit("general_settings_updated", null, null, "");
-          showToast("Settings saved.");
+          try {
+            await db.ref("ui_config/support/email").set(document.getElementById("supEmail").value.trim());
+            await db.ref("ui_config/settings").update({
+              spamDays: Number(document.getElementById("spamDays").value || 7),
+              maintenanceMode: document.getElementById("maintMode").checked
+            });
+            await writeAudit("general_settings_updated", null, null, "");
+            showToast("Settings saved.");
+          } catch (err) {
+            showToast("Failed: " + err.message);
+          }
         };
       }
 
@@ -1824,5 +1874,6 @@
       });
     })();
   </script>
+
 </body>
 </html>
